@@ -383,6 +383,8 @@ export const cvpWhatIf = defineCalc<WhatIfP>({
 });
 
 interface MachineP extends CvpP {
+  /** A machine to rent (the default), or part of the making handed to an outside firm for a fixed fee. */
+  offer?: 'machine' | 'outsource';
   rent: number;
   newVc: number;
   ask: 'profit' | 'be' | 'target';
@@ -405,6 +407,11 @@ export const cvpMachine = defineCalc<MachineP>({
     return { product: 'baskets', unit: 'baskets', price, vc, fixed, units, rent: Math.round(((price - newVc) - (price - vc)) * units * (0.6 + rng() * 0.6) / 100) * 100 || 500, newVc, target: pickInt(rng, 2, 8) * 1000, ask: pickOne(rng, ['profit', 'be', 'target'] as const), period: 'a month' };
   },
   build: (p) => {
+    const out = p.offer === 'outsource';
+    const one = p.unit.replace(/s$/, '');
+    const per = p.period ?? 'a month';
+    const thing = out ? 'the outsourcing deal' : 'the machine';
+    const withIt = out ? 'with the outsourcing' : 'with the machine';
     const cpu1 = p.price - p.vc;
     const cpu2 = p.price - p.newVc;
     const f2 = p.fixed + p.rent;
@@ -418,10 +425,12 @@ export const cvpMachine = defineCalc<MachineP>({
     const ans = p.ask === 'profit' ? prof2 : p.ask === 'be' ? be2 : t2;
     return {
       prompt: [
-        `We sell ${p.product} for ${eur(p.price)} each. Variable cost is ${eur(p.vc)} a basket (materials and the makers’ hourly pay). Fixed costs are ${eur(p.fixed)} a month, and we sell ${w0(p.units)} a month.`,
-        { who: 'theo', mood: 'happy', text: `A machine we can rent for ${eur(p.rent)} a month would cut the labour so variable cost drops to ${eur(p.newVc)} a basket.` },
+        `We sell ${p.product} for ${eur(p.price)} each. Variable cost is ${eur(p.vc)} a ${one} (materials and the makers’ hourly pay). Fixed costs are ${eur(p.fixed)} ${per}, and we sell ${w0(p.units)} ${per}.`,
+        out
+          ? { who: 'theo', mood: 'happy', text: `An outside firm offers to take over part of the making for a fixed fee of ${eur(p.rent)} ${per}. Our variable cost would drop to ${eur(p.newVc)} a ${one}.` }
+          : { who: 'theo', mood: 'happy', text: `A machine we can rent for ${eur(p.rent)} ${per} would cut the labour so variable cost drops to ${eur(p.newVc)} a ${one}.` },
       ],
-      ask: p.ask === 'profit' ? `What would the monthly profit be with the machine, at ${w0(p.units)} baskets?` : p.ask === 'be' ? 'What is the break-even point with the machine, in baskets a month?' : `How many baskets a month would we need, with the machine, for a profit of ${eur(target)}?`,
+      ask: p.ask === 'profit' ? `What would the profit be ${withIt}, at ${w0(p.units)} ${p.unit} ${per}?` : p.ask === 'be' ? `What is the break-even point ${withIt}, in ${p.unit} ${per}?` : `How many ${p.unit} ${per} would we need, ${withIt}, for a profit of ${eur(target)}?`,
       formula:
         p.ask === 'profit'
           ? { options: ['cvp-profit', 'profit-per-unit', 'be-units'], correct: 'cvp-profit', explain: 'Units × new contribution, less the new, higher fixed costs.' }
@@ -429,20 +438,20 @@ export const cvpMachine = defineCalc<MachineP>({
             ? { options: ['be-units', 'be-units-price', 'target-units'], correct: 'be-units', explain: 'New fixed costs ÷ new contribution per unit.' }
             : { options: ['target-units', 'target-units-wrong', 'be-units'], correct: 'target-units', explain: '(New fixed costs + target) ÷ new contribution per unit.' },
       inputs: [
-        { key: 'C', symbol: '\\text{New CpU}', label: 'Contribution per basket with the machine', unit: 'eur', expected: cpu2, explain: `${w0(p.price)} − ${w0(p.newVc)} = ${w0(cpu2)}.` },
-        { key: 'F', symbol: '\\text{Fixed}', label: 'Fixed costs with the machine', unit: 'eur', expected: f2, explain: `${w0(p.fixed)} + ${w0(p.rent)} = ${w0(f2)}.` },
-        ...(p.ask === 'profit' ? [{ key: 'U', symbol: '\\text{Units}', label: 'Baskets a month', unit: 'count' as const, expected: p.units, explain: `${w0(p.units)}.` }] : []),
+        { key: 'C', symbol: '\\text{New CpU}', label: `Contribution per ${one} ${withIt}`, unit: 'eur', expected: cpu2, explain: `${w0(p.price)} − ${w0(p.newVc)} = ${w0(cpu2)}.` },
+        { key: 'F', symbol: '\\text{Fixed}', label: `Fixed costs ${withIt}`, unit: 'eur', expected: f2, explain: `${w0(p.fixed)} + ${w0(p.rent)} = ${w0(f2)}.` },
+        ...(p.ask === 'profit' ? [{ key: 'U', symbol: '\\text{Units}', label: `${p.unit[0].toUpperCase()}${p.unit.slice(1)} ${per}`, unit: 'count' as const, expected: p.units, explain: `${w0(p.units)}.` }] : []),
         ...(p.ask === 'target' ? [{ key: 'T', symbol: '\\text{Target}', label: 'Target profit', unit: 'eur' as const, expected: target, explain: `${eur(target)}.` }] : []),
       ],
       solve: p.ask === 'profit' ? (v) => v.U * v.C - v.F : p.ask === 'be' ? (v) => v.F / v.C : (v) => (v.F + v.T) / v.C,
       answer:
         p.ask === 'profit'
-          ? { label: 'Monthly profit with the machine', unit: 'eur', explain: `${w0(p.units)} × ${w0(cpu2)} − ${w0(f2)} = ${w0(prof2)} (without: ${w0(prof1)}).` }
+          ? { label: `Profit ${withIt}`, unit: 'eur', explain: `${w0(p.units)} × ${w0(cpu2)} − ${w0(f2)} = ${w0(prof2)} (without: ${w0(prof1)}).` }
           : p.ask === 'be'
-            ? { label: 'Break-even with the machine (baskets)', unit: 'count', explain: `${w0(f2)} ÷ ${w0(cpu2)} = ${w2(be2)} (without: ${w2(be1)}).`, tolerance: 1 }
-            : { label: 'Baskets needed with the machine', unit: 'count', explain: `(${w0(f2)} + ${w0(target)}) ÷ ${w0(cpu2)} = ${w2(t2)} (without: ${w2(t1)}).`, tolerance: 1 },
+            ? { label: `Break-even ${withIt} (${p.unit})`, unit: 'count', explain: `${w0(f2)} ÷ ${w0(cpu2)} = ${w2(be2)} (without: ${w2(be1)}).`, tolerance: 1 }
+            : { label: `${p.unit[0].toUpperCase()}${p.unit.slice(1)} needed ${withIt}`, unit: 'count', explain: `(${w0(f2)} + ${w0(target)}) ÷ ${w0(cpu2)} = ${w2(t2)} (without: ${w2(t1)}).`, tolerance: 1 },
       decision: {
-        question: 'What does the machine do to the business?',
+        question: `What does ${thing} do to the business?`,
         options: [
           { id: 'gearing', label: 'Raises break-even, but profit grows faster with volume' },
           { id: 'safer', label: 'Lowers break-even and makes it safer' },
@@ -455,22 +464,22 @@ export const cvpMachine = defineCalc<MachineP>({
           'Fixed and variable costs affect profit the same way.',
         ),
         correctWhy: 'w0',
-        explain: `Break-even moves from ${w0(Math.ceil(be1))} to ${w0(Math.ceil(be2))} baskets. At ${w0(p.units)}, profit goes from ${eur(prof1)} to ${eur(prof2)}. For ${eur(target)} profit we’d need ${w0(Math.ceil(t1))} without and only ${w0(Math.ceil(t2))} with. That’s operating gearing: rent it if we’re confident volume will grow.`,
+        explain: `Break-even moves from ${w0(Math.ceil(be1))} to ${w0(Math.ceil(be2))} ${p.unit}. At ${w0(p.units)}, profit goes from ${eur(prof1)} to ${eur(prof2)}. For ${eur(target)} profit we’d need ${w0(Math.ceil(t1))} without and only ${w0(Math.ceil(t2))} with. That’s operating gearing: take it on if we’re confident volume will hold up or grow${out ? ', and if the outside firm’s quality and reliability are good enough' : ''}.`,
       },
-      chart: { price: p.price, varCost: p.newVc, fixed: f2, budget: p.units, unitLabel: 'baskets' },
+      chart: { price: p.price, varCost: p.newVc, fixed: f2, budget: p.units, unitLabel: p.unit },
       working: [
         `Without: CpU ${w0(cpu1)}, BEP ${w0(p.fixed)} ÷ ${w0(cpu1)} = ${w2(be1)}, profit at ${w0(p.units)} = ${w0(prof1)}`,
         `With: CpU ${w0(cpu2)}, fixed ${w0(f2)}, BEP = ${w2(be2)}, profit at ${w0(p.units)} = ${w0(prof2)}`,
         `For ${w0(target)} profit: without ${w2(t1)}; with ${w2(t2)}`,
         `Answer: ${p.ask === 'profit' ? w0(ans) : w2(ans)}`,
       ],
-      hints: { inputs: 'The rent adds to fixed costs; the labour saving lowers variable cost per unit.', answer: 'Same formulas, new numbers.', decision: 'What happens to break-even, and to profit at higher volumes?' },
+      hints: { inputs: out ? 'The fee adds to fixed costs; the work handed over lowers variable cost per unit.' : 'The rent adds to fixed costs; the labour saving lowers variable cost per unit.', answer: 'Same formulas, new numbers.', decision: 'What happens to break-even, and to profit at higher volumes?' },
       outcomes: {
         gearing: { valueDelta: 2000, news: 'Margaux rents the machine once the spring orders are confirmed.' },
         safer: { valueDelta: -1500, news: 'The machine goes in during a quiet month. Losses follow until the orders pick up.' },
         nothing: { valueDelta: -500, news: 'Nobody notices the break-even point has nearly doubled.' },
       },
-      cfoLine: `Machine: break-even ${w0(Math.ceil(be1))} → ${w0(Math.ceil(be2))} baskets.`,
+      cfoLine: `${out ? 'Outsourcing' : 'Machine'}: break-even ${w0(Math.ceil(be1))} → ${w0(Math.ceil(be2))} ${p.unit}.`,
     };
   },
 });

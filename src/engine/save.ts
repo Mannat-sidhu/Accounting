@@ -71,6 +71,8 @@ export interface SaveData {
   exams: ExamRecord[];
   /** Parts of Atelier Noor's books built so far (problem ids), which fill in the books panel. */
   books?: string[];
+  /** The Lab: best share of cells right per exercise ('2-4', or '2-fresh' for fresh businesses). */
+  lab?: Record<string, { best: number; at: number; tries: number; testBest?: number }>;
 }
 
 export interface SaveStore {

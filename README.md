@@ -129,6 +129,37 @@ Chapters II to V now follow one year of Atelier Noor itself, instead of separate
   `tests/real.test.ts` pins every answer and checks that each source is shown.
 - **Still to come.** Chapters VI to IX, the mocks and the reviews move onto the same company next.
 
+## The Lab: three statements, cell by cell
+
+The Lab is a separate tab (`src/content/lab.ts`, `src/ui/Lab.tsx`). Each exercise is one small made-up business: a numbered list of what happened, then the income statement, the cash flow statement and the balance sheet to fill in cell by cell.
+
+**How it works**
+- Every expected figure comes from the double-entry engine (`src/engine/books.ts`), so the three statements always agree.
+- Layouts follow the course templates: the income statement down to net profit, the indirect cash flow, and the balance sheet in net-assets form.
+- Clicking a cell shows how that cell is built. After checking, correct cells explain themselves.
+- Marking credits error carried forward: a total that's right for your own figures, or a figure correctly copied from your own cell elsewhere, still counts.
+
+**Levels.** Each has six set exercises and endless fresh businesses.
+1. Foundations: one statement at a time, for a first month in cash.
+2. Linking: one month, all three statements.
+3. Working capital: credit sales, unsold stock, rent paid ahead and unpaid bills.
+4. Full build: a first year, as in Sample Exam One Q2.
+5. Year two: an opening balance sheet, then a second year on top of it.
+
+**Two modes.** Practice has notes and as many checks as you like. Test conditions has a clock, no notes, and one check.
+
+`tests/lab.test.ts` covers every level and about 1,500 random businesses. It checks that the statements agree, that each cell has a unique key, that error carried forward works, and that cash-flow signs matter.
+
+## Playful or test conditions
+
+Every paper on the exam page can be played two ways:
+- **Play it:** help on, feedback after every move, no clock, not counted as an attempt.
+- **Test conditions:** the existing timed sitting.
+
+"Question by question" has eight single 25-mark sets, one shaped like each question in Sample Exams One and Two, with new numbers every time. Two of them have new builders:
+- the Relax-style CVP budget with an outsourcing offer; `cvp-machine` now takes `offer: 'outsource'` and words itself from its unit and period
+- the Practice-style ratios with three debtor proposals
+
 ## To do
 
 - Chapter X (sustainability): the folder has no slides and no copy of the Quattrone (2021) reading, so it stays a placeholder. Q4's sustainability option needs it; until then question 4 offers the other written options.

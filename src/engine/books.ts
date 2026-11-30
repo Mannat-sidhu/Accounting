@@ -24,13 +24,14 @@ export type Acc =
   | 'rent'
   | 'utilities'
   | 'commission'
+  | 'admin'
   | 'depn'
   | 'disposal'
   | 'interest'
   | 'taxExp';
 
-export const ACCS: Acc[] = ['equip', 'accDep', 'inv', 'rec', 'prepaid', 'cash', 'pay', 'accr', 'taxOwed', 'loan', 'shareCap', 'retained', 'dividends', 'revenue', 'cos', 'wages', 'rent', 'utilities', 'commission', 'depn', 'disposal', 'interest', 'taxExp'];
-export const PL_ACCS: Acc[] = ['revenue', 'cos', 'wages', 'rent', 'utilities', 'commission', 'depn', 'disposal', 'interest', 'taxExp'];
+export const ACCS: Acc[] = ['equip', 'accDep', 'inv', 'rec', 'prepaid', 'cash', 'pay', 'accr', 'taxOwed', 'loan', 'shareCap', 'retained', 'dividends', 'revenue', 'cos', 'wages', 'rent', 'utilities', 'commission', 'admin', 'depn', 'disposal', 'interest', 'taxExp'];
+export const PL_ACCS: Acc[] = ['revenue', 'cos', 'wages', 'rent', 'utilities', 'commission', 'admin', 'depn', 'disposal', 'interest', 'taxExp'];
 
 export type Balances = Record<Acc, number>;
 export type CfClass = 'op' | 'inv' | 'fin';
@@ -89,6 +90,7 @@ export interface IncomeStatement {
   rent: number;
   utilities: number;
   commission: number;
+  admin: number;
   dep: number;
   /** Gain on disposal (a loss is negative). */
   gain: number;
@@ -106,11 +108,11 @@ export function incomeStatement(book: Book, n?: number): IncomeStatement {
   const revenue = -b.revenue;
   const cos = b.cos;
   const gp = revenue - cos;
-  const opex = b.wages + b.rent + b.utilities + b.commission + b.depn;
+  const opex = b.wages + b.rent + b.utilities + b.commission + b.admin + b.depn;
   const gain = -b.disposal;
   const op = gp - opex + gain;
   const pbt = op - b.interest;
-  return { revenue, cos, gp, wages: b.wages, rent: b.rent, utilities: b.utilities, commission: b.commission, dep: b.depn, gain, opex, op, interest: b.interest, pbt, tax: b.taxExp, profit: pbt - b.taxExp };
+  return { revenue, cos, gp, wages: b.wages, rent: b.rent, utilities: b.utilities, commission: b.commission, admin: b.admin, dep: b.depn, gain, opex, op, interest: b.interest, pbt, tax: b.taxExp, profit: pbt - b.taxExp };
 }
 
 export interface Position {

@@ -2,7 +2,7 @@
 // and read where the marks went, with a link back to the cheat card for every weak spot.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ACTS, CONCEPTS, PROBLEMS } from '../content';
-import { CHAPTER_PREFIX, PAPER_KINDS, REVIEW_PREFIX, paperKind, totalMarks, type Paper } from '../content/papers';
+import { CHAPTER_PREFIX, PAPER_KINDS, QUESTION_SETS, REVIEW_PREFIX, paperKind, totalMarks, type Paper, type PaperKind } from '../content/papers';
 import { markBrief } from '../engine/grading';
 import { TEST_OUT_PASS, testOutChapter } from '../engine/mastery';
 import { newSeed } from '../engine/rng';
@@ -19,20 +19,30 @@ const marks = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 // ---------------------------------------------------------------- hub
 
 export function ExamHub() {
-  const { save, go } = useGame();
+  const { save } = useGame();
   const daysLeft = Math.ceil((new Date(save.settings.examDate + 'T09:00:00').getTime() - Date.now()) / 86_400_000);
   return (
     <>
       <section className="hero">
-        <h1>Mock exams</h1>
+        <h1>Practice papers</h1>
         <p>
-          Sit a full paper under real conditions: one clock, no tips, no feedback until the end. Then see where every mark went.
+          Every paper and question here can be played two ways. <strong>Play it</strong>: help on, feedback after every move, no clock. <strong>Test conditions</strong>: one clock, no tips, no feedback until the end, then see where every mark went.
           {daysLeft > 0 ? ` ${daysLeft} days to your exam: Friday 11 December, 1 to 3pm, Blackrock Examination Hall.` : ''}
         </p>
         <p className="muted" style={{ fontSize: 14 }}>
           The real paper has four questions of 25 marks in 120 minutes. Three are computational with some written analysis (drawn from accounts, liquidity and ratios, CVP, cash budgeting and variances); the fourth is written, and you choose one of two options. The sheet gives you the ratios and the variance formulae, but <strong>not</strong> the CVP ones.
         </p>
       </section>
+      <h2 className="section-title">Question by question</h2>
+      <p className="muted" style={{ fontSize: 13.5, maxWidth: 620 }}>
+        One 25-mark question at a time, each shaped like a question in your sample papers, with new numbers every time. About half an hour each under test conditions.
+      </p>
+      <div className="paper-list">
+        {QUESTION_SETS.map((k) => (
+          <PaperCard key={k.id} k={k} eyebrow={`Like ${k.like}`} />
+        ))}
+      </div>
+      <h2 className="section-title">Whole papers</h2>
       <div className="paper-list">
         {PAPER_KINDS.map((k) => {
           const tries = save.exams.filter((e) => e.paper === k.id);
@@ -48,9 +58,7 @@ export function ExamHub() {
                   </p>
                 )}
               </div>
-              <button type="button" className="btn" onClick={() => go({ name: 'paper', kind: k.id, seed: k.fixed ? 1 : newSeed() })}>
-                {tries.length ? 'Sit it again' : 'Sit this paper'} →
-              </button>
+              <PlayButtons kind={k.id} seed={() => (k.fixed ? 1 : newSeed())} tried={tries.length > 0} />
             </article>
           );
         })}
@@ -76,9 +84,7 @@ export function ExamHub() {
                   </p>
                 )}
               </div>
-              <button type="button" className="btn ghost" onClick={() => go({ name: 'paper', kind: id, seed: newSeed() })}>
-                {tries.length ? 'Again' : 'Start'} →
-              </button>
+              <PlayButtons kind={id} seed={newSeed} tried={tries.length > 0} />
             </article>
           );
         })}
@@ -122,6 +128,41 @@ export function ExamHub() {
   );
 }
 
+function PlayButtons({ kind, seed, tried }: { kind: string; seed: () => number; tried: boolean }) {
+  const { go } = useGame();
+  return (
+    <div className="play-buttons">
+      <button type="button" className="btn" onClick={() => go({ name: 'paper', kind, seed: seed(), test: false })}>
+        {tried ? 'Play again' : 'Play it'} →
+      </button>
+      <button type="button" className="btn ghost small" onClick={() => go({ name: 'paper', kind, seed: seed(), test: true })}>
+        Test conditions
+      </button>
+    </div>
+  );
+}
+
+function PaperCard({ k, eyebrow }: { k: PaperKind; eyebrow?: string }) {
+  const { save } = useGame();
+  const tries = save.exams.filter((e) => e.paper === k.id);
+  const best = tries.reduce((m, e) => Math.max(m, pctOf(e.score, e.max)), 0);
+  return (
+    <article className="paper-card">
+      <div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h2>{k.title}</h2>
+        <p className="muted">{k.blurb}</p>
+        {tries.length > 0 && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            Under test conditions: {tries.length} {tries.length === 1 ? 'attempt' : 'attempts'} · best {best}% · last {pctOf(tries[0].score, tries[0].max)}%
+          </p>
+        )}
+      </div>
+      <PlayButtons kind={k.id} seed={newSeed} tried={tries.length > 0} />
+    </article>
+  );
+}
+
 // ---------------------------------------------------------------- sitting a paper
 
 interface PartResult {
@@ -133,7 +174,7 @@ interface PartResult {
   notReached?: boolean;
 }
 
-export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
+export function PaperPlayer({ kind, seed, test = true }: { kind: string; seed: number; test?: boolean }) {
   const { setSave, go, openLesson } = useGame();
   const def = paperKind(kind)!;
   const review = kind.startsWith(REVIEW_PREFIX);
@@ -177,7 +218,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
   };
 
   useEffect(() => {
-    if (phase === 'sitting' && now >= endsAt) finishPaper(results);
+    if (test && phase === 'sitting' && now >= endsAt) finishPaper(results);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const left = Math.max(0, Math.round((endsAt - now) / 1000));
@@ -198,9 +239,42 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
     return (
       <div className="play-main narrow">
         <header className="session-head">
-          <div className="eyebrow">{chapter ? 'Chapter test' : review ? 'Mixed review' : 'Mock exam'}</div>
+          <div className="eyebrow">{chapter ? 'Chapter test' : review ? 'Mixed review' : QUESTION_SETS.some((q) => q.id === kind) ? 'One question' : 'Mock exam'}{test ? ' · test conditions' : ' · practice run'}</div>
           <h1>{paper.title}</h1>
         </header>
+        {!test && (
+          <section className="panel">
+            <Bubble beat={{ who: 'margaux', mood: 'happy', text: 'Same kind of questions as the real paper, new numbers, and no pressure. I’ll help as you go: tips, the formula menu, and how each move went. Take as long as you like.' }} />
+            <ul className="rules">
+              <li>
+                <strong>{paper.questions.filter((q) => !q.choice || q.choice.option === 0).length} {paper.questions.length === 1 ? 'question' : 'questions'}</strong>, {marks(totalMarks(paper))} marks. No clock.
+              </li>
+              <li>Feedback after every move. Written answers you mark yourself at the end against the mark scheme.</li>
+              <li>Ready for the real thing? Go back and choose “Test conditions” instead.</li>
+            </ul>
+            <div className="step-actions">
+              <button type="button" className="btn ghost" onClick={() => go({ name: chapter ? 'map' : 'exam' })}>
+                Not now
+              </button>
+              <span className="spacer" />
+              <button
+                type="button"
+                className="btn"
+                autoFocus
+                onClick={() => {
+                  const t = Date.now();
+                  setStartedAt(t);
+                  setNow(t);
+                  setEndsAt(Number.MAX_SAFE_INTEGER);
+                  setPhase('sitting');
+                }}
+              >
+                Let’s play →
+              </button>
+            </div>
+          </section>
+        )}
+        {test && (
         <section className="panel">
           <ul className="rules">
             <li>
@@ -248,6 +322,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
             </button>
           </div>
         </section>
+        )}
       </div>
     );
   }
@@ -268,7 +343,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
             <div className="eyebrow">
               {paper.title} · {queue.length} {queue.length === 1 ? 'part' : 'parts'} left
             </div>
-            <span className={`exam-clock${left < 600 ? ' low' : ''}`}>⏱ {clock(left)}</span>
+            {test && <span className={`exam-clock${left < 600 ? ' low' : ''}`}>⏱ {clock(left)}</span>}
           </div>
           <h1>Question {options[0].qi + 1}: answer ONE</h1>
         </header>
@@ -318,7 +393,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
             <div className="eyebrow">
               {paper.title} · {queue.length} {queue.length === 1 ? 'part' : 'parts'} left
             </div>
-            <span className={`exam-clock${left < 600 ? ' low' : ''}`}>⏱ {clock(left)}</span>
+            {test && <span className={`exam-clock${left < 600 ? ' low' : ''}`}>⏱ {clock(left)}</span>}
           </div>
           <h1>{part.q.title}</h1>
           <div className="progress-dots" aria-hidden>
@@ -330,10 +405,10 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
           key={cur}
           problem={problem}
           params={part.p.params}
-          tier="exam"
+          tier={test ? 'exam' : 'guided'}
           seed={seed + cur}
           noCall
-          silent
+          silent={test}
           intro={
             <div className="pop-quiz">
               <span className="pop-tag">{part.p.label ? `Part ${part.p.label}` : `Question ${part.qi + 1} of ${paper.questions.length}`}</span>{' '}
@@ -376,7 +451,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
   const total = parts.reduce((s, x, i) => s + (live(i) ? x.p.marks : 0), 0);
   const score = parts.reduce((s, _, i) => s + got(i), 0);
   const seconds = Math.round(((stoppedAt ?? now) - startedAt) / 1000);
-  const timedOut = stoppedAt !== null && stoppedAt - startedAt >= paper.minutes * 60_000 - 1500;
+  const timedOut = test && stoppedAt !== null && stoppedAt - startedAt >= paper.minutes * 60_000 - 1500;
   const written = parts.map((x, i) => ({ x, i })).filter(({ i }) => live(i) && results[i]?.written !== undefined);
 
   const byConcept: Record<ConceptId, { got: number; of: number }> = {};
@@ -393,6 +468,12 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
   const passed = !!chapter && total > 0 && score / total >= TEST_OUT_PASS;
 
   const saveAndLeave = () => {
+    if (!test) {
+      if (!saved) setSave((s) => bumpStreak(s));
+      setSaved(true);
+      go({ name: chapter ? 'map' : 'exam' });
+      return;
+    }
     if (!saved) {
       setSaved(true);
       setSave((s) => {
@@ -414,7 +495,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
   return (
     <div className="play-main narrow">
       <header className="session-head">
-        <div className="eyebrow">{timedOut ? 'Pens down: time’s up' : 'Paper finished'}</div>
+        <div className="eyebrow">{timedOut ? 'Pens down: time’s up' : test ? 'Paper finished' : 'Practice run finished'}</div>
         <h1>{paper.title}</h1>
       </header>
       <section className="finale">
@@ -422,7 +503,7 @@ export function PaperPlayer({ kind, seed }: { kind: string; seed: number }) {
           {marks(Math.round(score * 10) / 10)} <span className="muted" style={{ fontSize: 24 }}>/ {total}</span>
         </div>
         <div className="muted">
-          {pct}% · {Math.round(seconds / 60)} of {paper.minutes} minutes
+          {pct}% · {test ? `${Math.round(seconds / 60)} of ${paper.minutes} minutes` : `${Math.max(1, Math.round(seconds / 60))} minutes, at your own pace`}
         </div>
         <Bubble
           beat={{

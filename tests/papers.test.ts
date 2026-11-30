@@ -172,3 +172,42 @@ describe('chapter test-outs', () => {
     expect(out.sessions[act.sessions[0].id].testedOut).toBeUndefined();
   });
 });
+
+describe('question by question, shaped like the sample papers', () => {
+  it('there are eight sets, one per sample-paper question, and the lookup finds each', async () => {
+    const { QUESTION_SETS, paperKind } = await import('../src/content/papers');
+    expect(QUESTION_SETS.map((k) => k.like)).toEqual(['Sample Exam One, Q1', 'Sample Exam One, Q2', 'Sample Exam One, Q3', 'Sample Exam One, Q4', 'Sample Exam Two, Q1', 'Sample Exam Two, Q2', 'Sample Exam Two, Q3', 'Sample Exam Two, Q4']);
+    for (const k of QUESTION_SETS) expect(paperKind(k.id)?.id).toBe(k.id);
+  });
+  it('each is one 25-mark question whose parts all answer, with new numbers every time (30 seeds)', async () => {
+    const { QUESTION_SETS } = await import('../src/content/papers');
+    for (const k of QUESTION_SETS)
+      for (let seed = 1; seed <= 30; seed++) {
+        const paper = k.build(seed);
+        expect(paper.questions.length).toBe(1);
+        expect(totalMarks(paper), k.id).toBe(25);
+        for (const p of paper.questions[0].parts) {
+          const prob = PROBLEMS[p.problem];
+          expect(prob, `${k.id}: ${p.problem}`).toBeDefined();
+          if (prob.kind === 'calc') {
+            const inst = (prob as CalcProblem).build(p.params ?? (prob as CalcProblem).base);
+            expect(Number.isFinite(inst.solve(expectedValues(inst.inputs))), `${k.id}/${p.label}`).toBe(true);
+          }
+        }
+      }
+  });
+  it('the outsourcing offer moves fixed cost up and variable cost down, and is worded as outsourcing', async () => {
+    const { QUESTION_SETS } = await import('../src/content/papers');
+    const q = QUESTION_SETS.find((k) => k.id === 'like-cvp-outsource')!.build(7).questions[0];
+    const e = q.parts.find((p) => p.label === '(E) i')!;
+    const inst = (PROBLEMS['cvp-machine'] as CalcProblem).build(e.params);
+    expect(JSON.stringify(inst.prompt)).toMatch(/outside firm/);
+    expect(JSON.stringify(inst.prompt)).not.toMatch(/basket|machine/);
+    const p = e.params as { fixed: number; rent: number; vc: number; newVc: number; units: number; price: number };
+    expect(inst.solve(expectedValues(inst.inputs))).toBeCloseTo(p.units * (p.price - p.newVc) - (p.fixed + p.rent), 6);
+  });
+  it('player text never mentions the course’s own teaching materials', async () => {
+    const { QUESTION_SETS } = await import('../src/content/papers');
+    expect(JSON.stringify(QUESTION_SETS.map((k) => [k.title, k.blurb, k.build(1).questions[0].stem]))).not.toMatch(/lecture|textbook|slides/i);
+  });
+});

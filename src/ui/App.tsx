@@ -9,6 +9,7 @@ import { conceptState, intervalScale, isDue, stageOf, weakest } from '../engine/
 import { STARTING_VALUE, exportSave, freshSave, importSave } from '../engine/save';
 import type { Act, Stage } from '../engine/types';
 import { DrillPlayer } from './Drill';
+import { LabHub, LabPlayer } from './Lab';
 import { ExamHub, PaperPlayer } from './Exam';
 import { Notes } from './Notes';
 import { Overlays, STAGE_LABEL } from './Overlays';
@@ -83,6 +84,7 @@ function TopBar() {
         </button>
         <nav className="nav" aria-label="Main">
           {navItem('Map', { name: 'map' }, screen.name === 'map', 'nav-map')}
+          {navItem('Lab', { name: 'lab' }, screen.name === 'lab' || screen.name === 'lab-play')}
           {navItem('Notes', { name: 'notes' }, screen.name === 'notes')}
           {navItem('Exam', { name: 'exam' }, screen.name === 'exam' || screen.name === 'paper')}
           {navItem('Progress', { name: 'progress' }, screen.name === 'progress')}
@@ -529,7 +531,7 @@ export function App() {
   return (
     <div className="shell">
       <TopBar />
-      <main className="page">
+      <main className={`page${screen.name === 'lab-play' ? ' wide' : ''}`}>
         {screen.name === 'map' && <ActMap />}
         {screen.name === 'play' && <SessionPlayer key={screen.sessionId} sessionId={screen.sessionId} />}
         {screen.name === 'boss' && <BossPlayer actNumber={screen.act} />}
@@ -537,8 +539,10 @@ export function App() {
         {screen.name === 'progress' && <Progress />}
         {screen.name === 'notes' && <Notes />}
         {screen.name === 'exam' && <ExamHub />}
-        {screen.name === 'paper' && <PaperPlayer key={`${screen.kind}-${screen.seed}`} kind={screen.kind} seed={screen.seed} />}
+        {screen.name === 'paper' && <PaperPlayer key={`${screen.kind}-${screen.seed}-${screen.test !== false}`} kind={screen.kind} seed={screen.seed} test={screen.test !== false} />}
         {screen.name === 'drill' && <DrillPlayer />}
+        {screen.name === 'lab' && <LabHub />}
+        {screen.name === 'lab-play' && <LabPlayer key={`${screen.level}-${screen.n}-${screen.seed}-${screen.test}`} level={screen.level} n={screen.n} seed={screen.seed} test={screen.test} />}
         {screen.name === 'settings' && <Settings />}
       </main>
       <Overlays />

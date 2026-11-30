@@ -15,7 +15,9 @@ export type Screen =
   | { name: 'progress' }
   | { name: 'notes' }
   | { name: 'exam' }
-  | { name: 'paper'; kind: string; seed: number }
+  | { name: 'paper'; kind: string; seed: number; test?: boolean }
+  | { name: 'lab' }
+  | { name: 'lab-play'; level: number; n: number; seed: number; test: boolean }
   | { name: 'drill' }
   | { name: 'settings' };
 

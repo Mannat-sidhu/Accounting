@@ -315,6 +315,60 @@ function pickOneOf<T>(rng: () => number, list: readonly T[]): T {
   return list[Math.floor(rng() * list.length)];
 }
 
+/** A CVP budget given as totals, then an offer to hand part of the making to an outside firm for a fixed fee. */
+const qCvpOutsource = (rng: () => number, n: number): PaperQuestion => {
+  const c: CvpP = { ...varyCvp(rng), totals: true, product: pickOneOf(rng, ['deckchairs', 'garden benches', 'sun loungers', 'patio heaters', 'picnic tables']), unit: 'units', period: 'a year' };
+  const cpu = c.price - c.vc;
+  const save = Math.max(1, Math.round(cpu * (0.25 + rng() * 0.25)));
+  const fee = Math.max(1000, Math.round((save * c.units * (0.7 + rng() * 0.5)) / 1000) * 1000);
+  const offer = { ...c, offer: 'outsource' as const, rent: fee, newVc: c.vc - save };
+  return {
+    title: `Question ${n}: a CVP budget and an outsourcing offer`,
+    stem: `A business makes ${c.product}. Its budgeted income statement for the year is based on making and selling ${c.units.toLocaleString('en-GB')} units, and shows sales, variable costs and fixed costs in total.`,
+    parts: [
+      { label: '(A)', problem: 'cvp-cpu', params: c, marks: 3 },
+      { label: '(B) i', problem: 'cvp-be', params: { ...c, mode: 'units' }, marks: 1.5 },
+      { label: '(B) ii', problem: 'cvp-be', params: { ...c, mode: 'value' }, marks: 1.5 },
+      { label: '(C)', problem: 'cvp-mos', params: c, marks: 3 },
+      { label: '(D)', problem: 'cvp-target', params: c, marks: 3 },
+      { label: '(E) i', problem: 'cvp-machine', params: { ...offer, ask: 'profit' }, marks: 2 },
+      { label: '(E) ii', problem: 'cvp-machine', params: { ...offer, ask: 'be' }, marks: 2 },
+      { label: '(F)', problem: 'outsource-brief', marks: 3 },
+      { label: '(G)', problem: 'cvp-assumptions-brief', marks: 6 },
+    ],
+  };
+};
+
+/** Three ratios from one year's accounts, whether a ratio is “good”, then three ways to collect from customers faster. */
+const qThreeProposals = (rng: () => number, n: number): PaperQuestion => {
+  const d = freshHouse(rng);
+  const rec = d.rec[1];
+  const sales = d.creditSales;
+  const days = Math.round((rec / sales) * 365);
+  const funds = pickOneOf(rng, [8, 10, 12]);
+  const to = Math.max(15, days - pickOneOf(rng, [10, 15, 20]));
+  const ccSaving = (rec - (sales * to) / 365) * (funds / 100);
+  const ccCost = Math.max(500, Math.round((ccSaving * pickOneOf(rng, [0.6, 0.8, 1.3])) / 500) * 500);
+  const eligible = 90;
+  const advance = 70;
+  const facility = 3;
+  const idSaving = rec * (eligible / 100) * (advance / 100) * ((funds - facility) / 100);
+  const fee = Math.max(500, Math.round((idSaving * pickOneOf(rng, [0.5, 0.75, 1.3])) / 500) * 500);
+  return {
+    title: `Question ${n}: ratios, and three ways to collect faster`,
+    stem: `A business’s balance sheet and summary income statement are given. All its sales are on credit, and it funds its working capital at ${funds}% a year. The CFO has three proposals for the trade debtors.`,
+    parts: [
+      { label: '(A) a', problem: 'ratio-efficiency', params: { ratio: 'debtor-days', d, last: days + 5 }, marks: 2 },
+      { label: '(A) b', problem: 'ratio-gearing', params: { ratio: 'int-cover', d, last: 4 }, marks: 2 },
+      { label: '(A) c', problem: 'ratio-gearing', params: { ratio: 'gearing', d, last: 40 }, marks: 2 },
+      { label: '(B)', problem: 'ratio-context-brief', marks: 4 },
+      { label: '(C) Proposal 1', problem: 'credit-control', params: { sales, daysNow: null, receivables: rec, to, by: null, funds, cost: ccCost, name: 'the business' }, marks: 5 },
+      { label: '(C) Proposal 2', problem: 'prompt-discount', params: { sales, takeUp: 50, discount: 1, daysNow: days, daysAfter: Math.max(1, Math.min(15, Math.floor(days / 2))), funds, takersOnly: true }, marks: 5 },
+      { label: '(C) Proposal 3', problem: 'invoice-discounting', params: { receivables: rec, sales: 0, days: 0, eligible, advance, facility, fee, funds, limit: null }, marks: 5 },
+    ],
+  };
+};
+
 const TOPIC_BUILDERS: Record<Topic, (rng: () => number, n: number) => PaperQuestion> = {
   accounts: (rng, n) => (rng() < 0.75 ? caseAccountsLiquidity(rng, n) : qAccounts(rng, n)),
   ratios: (rng, n) => (rng() < 0.6 ? qRatios(rng, n) : caseRatiosFromAccounts(rng, n)),
@@ -448,6 +502,40 @@ export const PAPER_KINDS: PaperKind[] = [
   { id: 'mock-c', title: 'Mock C: variances, CVP and cash budget', blurb: 'The variance report; cost–volume–profit; the quarter’s cash budget. Then written question 4, A or B. New numbers every time.', minutes: 120, fixed: false, build: sitting('mock-c', 'Mock C: variances, CVP and cash budget', ['variance', 'cvp', 'budget']) },
   { id: 'fresh', title: 'A fresh Autumn 2025 paper', blurb: 'The real paper’s shape (CVP, liquidity and ratios, standard costing), with new numbers every time. Question 4 lets you choose A or B. 120 minutes.', minutes: 120, fixed: false, build: fresh },
   { id: 'cashflow', title: 'Cash flow clinic', blurb: 'Two cash flow questions with new numbers each time: every working, then the full statement. 50 marks, 60 minutes.', minutes: 60, fixed: false, build: cashflow },
+];
+
+// ---------------------------------------------------------------- question by question, shaped like the sample papers
+
+export interface QuestionSet extends PaperKind {
+  /** Which sample-paper question it's shaped like. */
+  like: string;
+}
+
+const single = (id: string, title: string, like: string, blurb: string, make: (rng: () => number) => PaperQuestion, minutes = 30): QuestionSet => ({
+  id,
+  title,
+  like,
+  blurb,
+  minutes,
+  fixed: false,
+  build: (seed) => {
+    const q = make(mulberry32(seed));
+    const t = q.title.replace(/^Question \d+: /, '');
+    return { id, title, minutes, questions: [{ ...q, title: t[0].toUpperCase() + t.slice(1) }] };
+  },
+});
+const written = (i: number) => () => ({ ...Q4_POOL[i], title: Q4_POOL[i].title });
+
+/** One 25-mark question at a time, each shaped like a question in the sample papers, with new numbers every time. */
+export const QUESTION_SETS: QuestionSet[] = [
+  single('like-cvp-outsource', 'A CVP budget and an outsourcing offer', 'Sample Exam One, Q1', 'Contribution, break-even, margin of safety, a target profit, then an offer that swaps variable cost for a fixed fee. Should you take it?', (r) => qCvpOutsource(r, 1)),
+  single('like-accounts', 'A first year’s accounts, then invoice discounting', 'Sample Exam One, Q2', 'A new business’s year as a list of what happened: build the income statement and balance sheet, then cost an invoice discounting facility on its debtors.', (r) => caseAccountsLiquidity(r, 1)),
+  single('like-variances', 'Four variances and what caused them', 'Sample Exam One, Q3', 'Sales price, materials quantity, labour rate and sales volume, then a likely cause for each, then “use it or lose it”.', (r) => caseVarianceCauses(r, 1)),
+  single('like-scorecard', 'Financial or non-financial? Then a scorecard', 'Sample Exam One, Q4', 'The merits of each kind of measure, then a balanced scorecard for a service business, perspective by perspective.', written(1)),
+  single('like-cvp-variances', 'CVP from a cost card, then the year’s variances', 'Sample Exam Two, Q1', 'Break-even, margin of safety, a target profit, a price-cut campaign, then sales price and labour variances on the actual year.', (r) => caseCvpVariances(r, 1)),
+  single('like-proposals', 'Ratios, and three ways to collect faster', 'Sample Exam Two, Q2', 'Debtor days, interest cover and gearing; whether a ratio is “good”; then credit control, a prompt payment discount and invoice discounting.', (r) => qThreeProposals(r, 1)),
+  single('like-receipts', 'Receipts, debtors and budgeting', 'Sample Exam Two, Q3', 'A month’s receipts from cash and credit sales, the debtors left at the end, the benefits of cash budgets, and Beyond Budgeting.', (r) => caseBudgetDebtors(r, 1)),
+  single('like-annual-report', 'The annual report', 'Sample Exam Two, Q4', 'What’s in the financial statements, and how far they work as a way of judging management.', written(2)),
 ];
 
 /** Marks on offer: where two questions are alternatives, only one of them counts. */
@@ -585,7 +673,7 @@ export function paperKind(id: string): PaperKind | undefined {
     const probe = reviewTest(n, 1);
     return { id, title: probe.title, blurb: '', minutes: probe.minutes, fixed: false, build: (seed) => reviewTest(n, seed) };
   }
-  if (!id.startsWith(CHAPTER_PREFIX)) return PAPER_KINDS.find((k) => k.id === id);
+  if (!id.startsWith(CHAPTER_PREFIX)) return PAPER_KINDS.find((k) => k.id === id) ?? QUESTION_SETS.find((k) => k.id === id);
   const act = ACTS[Number(id.slice(CHAPTER_PREFIX.length)) - 1];
   if (!act) return undefined;
   const probe = chapterTest(act, 1);
