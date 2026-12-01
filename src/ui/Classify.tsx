@@ -1,6 +1,6 @@
 // Sorting exercise for conceptual topics (assets, decisions, agency).
 import { useMemo, useState, type ReactNode } from 'react';
-import { mulberry32, shuffle } from '../engine/rng';
+import { pickClassifyItems } from '../engine/classify';
 import type { ClassifyProblem, ConceptId } from '../engine/types';
 import { Bubble, Chat } from './Chat';
 
@@ -24,7 +24,7 @@ export function ClassifyRunner({
   intro?: ReactNode;
   onDone: (r: ClassifyResult) => void;
 }) {
-  const items = useMemo(() => shuffle(mulberry32(seed), problem.items).slice(0, count ?? problem.show), [problem, seed, count]);
+  const items = useMemo(() => pickClassifyItems(problem, seed, count), [problem, seed, count]);
   const [answers, setAnswers] = useState<(string | null)[]>(() => items.map(() => null));
   const [checked, setChecked] = useState(false);
 

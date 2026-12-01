@@ -287,6 +287,8 @@ export interface ClassifyProblem {
   /** Pool of items; a play shows `show` of them. Items can be tagged with a further concept. */
   items: (ClassifyItem & { concept?: ConceptId })[];
   show: number;
+  /** Deal the items shown round the categories in turn, so every category turns up. */
+  spread?: boolean;
   outcome?: { allRight: Outcome; someWrong: Outcome };
 }
 

@@ -9,9 +9,26 @@ interface Tool {
   chapter: number;
   concept: ConceptId;
   asks: string[];
+  /** Met by name earlier than its own chapter (the parts of the annual report come in Chapter I). */
+  intro?: number;
+  /** Plain questions it can answer before its own chapter, with no working needed. */
+  basic?: string[];
 }
 
 const TOOLS: Tool[] = [
+  {
+    id: 'notes',
+    label: 'Notes to the accounts',
+    chapter: 1,
+    concept: 'annual-report',
+    asks: [
+      'Over how many years do we spread the cost of the sewing machines?',
+      'Is there a legal claim against us that might cost money later?',
+      'How much were the directors paid in the year?',
+      'Which accounting policies were used to prepare the figures?',
+      'Did anything important happen after the year end but before the accounts were signed?',
+    ],
+  },
   {
     id: 'bs',
     label: 'Balance sheet',
@@ -30,6 +47,12 @@ const TOOLS: Tool[] = [
     label: 'Income statement',
     chapter: 3,
     concept: 'is-layout',
+    intro: 1,
+    basic: [
+      'Did we make a profit last year, and how much?',
+      'How much did we sell in the year, and what did running the studio cost?',
+      'Were sales up or down on the year before?',
+    ],
     asks: [
       'Did we make a profit last year, and how much?',
       'What did the goods we actually sold cost us, given the stock still on the shelves?',
@@ -44,6 +67,12 @@ const TOOLS: Tool[] = [
     label: 'Cash flow statement',
     chapter: 4,
     concept: 'cash-v-profit',
+    intro: 1,
+    basic: [
+      'Where did the money in the bank come from during the year, and where did it go?',
+      'Profit is up but the bank balance is down. Where did the money go?',
+      'By how much did cash and cash equivalents change in the year?',
+    ],
     asks: [
       'Profit is up but the bank balance is down. Where did the money go?',
       'How much cash did trading produce after paying suppliers and waiting for customers?',
@@ -139,9 +168,14 @@ const TOOLS: Tool[] = [
 
 export const WHICH_TOOL_FIRST = 2;
 
-/** One round per chapter, covering that chapter and all those before it. */
+/**
+ * One round per chapter, covering that chapter and all those before it. The three statements and the notes are met by
+ * name in Chapter I, so even the first round has four answers to choose from; a statement taught later only asks its
+ * plain questions until then.
+ */
 function build(upTo: number): ClassifyProblem {
-  const tools = TOOLS.filter((t) => t.chapter <= upTo);
+  const tools = TOOLS.filter((t) => (t.intro ?? t.chapter) <= upTo);
+  const asks = (t: Tool) => (t.chapter <= upTo ? t.asks.map((text) => ({ text, concept: t.concept })) : (t.basic ?? []).map((text) => ({ text, concept: 'annual-report' })));
   return {
     kind: 'classify',
     id: `which-tool-${upTo}`,
@@ -150,8 +184,9 @@ function build(upTo: number): ClassifyProblem {
     concept: TOOLS.find((t) => t.chapter === upTo)!.concept,
     prompt: ['Questions come in plain words, not under a heading. For each, which part of the toolkit would answer it?'],
     categories: tools.map((t) => ({ id: t.id, label: t.label })),
-    items: tools.flatMap((t) => t.asks.map((text) => ({ text, category: t.id, why: `That’s a job for the ${t.label.toLowerCase()}.`, concept: t.concept }))),
+    items: tools.flatMap((t) => asks(t).map(({ text, concept }) => ({ text, category: t.id, why: `That’s a job for the ${t.label.toLowerCase()}.`, concept }))),
     show: 8,
+    spread: true,
   };
 }
 

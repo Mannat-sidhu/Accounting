@@ -1,6 +1,7 @@
 import { ACTS, CONCEPTS, PROBLEMS } from '../src/content';
 import { PAPER_KINDS, REVIEW_PREFIX, paperKind, reviewTest, totalMarks } from '../src/content/papers';
 import { isWhichTool, WHICH_TOOL_PROBLEMS } from '../src/content/which-tool';
+import { pickClassifyItems } from '../src/engine/classify';
 import { expectedValues } from '../src/engine/grading';
 import type { CalcProblem, ClassifyProblem } from '../src/engine/types';
 
@@ -58,7 +59,21 @@ describe('cumulative reviews', () => {
       expect(p.items.length).toBeGreaterThanOrEqual(5);
     }
     const first = WHICH_TOOL_PROBLEMS[0] as ClassifyProblem;
-    expect(first.categories.map((c) => c.id)).toEqual(['bs']);
+    expect(first.categories.map((c) => c.id).sort()).toEqual(['bs', 'cf', 'is', 'notes']);
+    // Before Chapter III the income statement only asks plain questions, tagged to Chapter I.
+    expect(first.items.filter((it) => it.category === 'is').every((it) => it.concept === 'annual-report')).toBe(true);
+  });
+  it('“Which tool?” never shows a round that is all one answer', () => {
+    for (const p of WHICH_TOOL_PROBLEMS as ClassifyProblem[]) {
+      expect(p.categories.length, p.id).toBeGreaterThanOrEqual(4);
+      for (let seed = 1; seed <= 200; seed++) {
+        const shown = pickClassifyItems(p, seed);
+        expect(shown.length).toBe(p.show);
+        expect(new Set(shown.map((it) => it.text)).size).toBe(p.show);
+        const cats = new Set(shown.map((it) => it.category));
+        expect(cats.size, `${p.id} seed ${seed}`).toBe(Math.min(p.categories.length, p.show));
+      }
+    }
   });
 });
 
